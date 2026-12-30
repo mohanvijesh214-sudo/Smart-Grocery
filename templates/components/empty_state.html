@@ -1,0 +1,19 @@
+{% comment %}Reusable empty state with clear plain-language next action (SRS UI-10).{% endcomment %}
+<div class="sg-card p-8 text-center">
+  <div class="mx-auto h-14 w-14 rounded-2xl bg-brand-green-tint text-on-brand-green-tint flex items-center justify-center mb-3">
+    <span class="material-symbols-rounded text-3xl" aria-hidden="true">{{ icon|default:"inventory_2" }}</span>
+  </div>
+  <h3 class="text-lg font-bold text-on-surface">{{ title }}</h3>
+  <p class="text-sm text-on-surface-muted max-w-md mx-auto mt-1">{{ description }}</p>
+  {% if cta_onclick %}
+    <button type="button" onclick="{{ cta_onclick }}" class="sg-btn-primary mt-5 px-6 text-sm inline-flex items-center gap-2 cursor-pointer">
+      <span class="material-symbols-rounded text-lg">{{ cta_icon|default:"add" }}</span>
+      <span>{{ cta_label }}</span>
+    </button>
+  {% elif cta_url %}
+    <a href="{{ cta_url }}" class="sg-btn-primary mt-5 px-6 text-sm inline-flex items-center gap-2">
+      <span class="material-symbols-rounded text-lg">{{ cta_icon|default:"arrow_forward" }}</span>
+      <span>{{ cta_label }}</span>
+    </a>
+  {% endif %}
+</div>

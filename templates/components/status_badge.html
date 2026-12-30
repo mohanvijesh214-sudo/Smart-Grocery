@@ -1,0 +1,27 @@
+{% comment %}Reusable status badge: icon + text label (never color alone, WCAG 2.1 AA).{% endcomment %}
+{% if status == "expired" %}
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-urgent-tint text-on-urgent-tint whitespace-nowrap">
+    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">error</span>
+    <span>{{ label|default:"Expired" }}</span>
+  </span>
+{% elif status == "expiring" %}
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-warning-tint text-on-warning-tint whitespace-nowrap">
+    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">schedule</span>
+    <span>{{ label|default:"Expiring Soon" }}</span>
+  </span>
+{% elif status == "low" %}
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-warning-tint text-on-warning-tint whitespace-nowrap">
+    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">warning</span>
+    <span>{{ label|default:"Low Stock" }}</span>
+  </span>
+{% elif status == "out_of_stock" %}
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-urgent-tint text-on-urgent-tint whitespace-nowrap">
+    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">remove_shopping_cart</span>
+    <span>{{ label|default:"Out of Stock" }}</span>
+  </span>
+{% else %}
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-green-tint text-on-brand-green-tint whitespace-nowrap">
+    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">check_circle</span>
+    <span>{{ label|default:"In Stock" }}</span>
+  </span>
+{% endif %}

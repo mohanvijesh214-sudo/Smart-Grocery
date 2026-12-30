@@ -1,0 +1,44 @@
+{% load grocery_tags %}
+<div class="sg-card p-5 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <div>
+    <div class="text-xs font-semibold text-on-surface-muted uppercase">Estimated Remaining Total</div>
+    <div class="text-3xl font-bold text-on-surface tabular-nums mt-0.5">{{ summary.unpurchased_total|inr }}</div>
+    <div class="text-xs text-on-surface-muted mt-0.5">{{ summary.unpurchased_count }} to buy · {{ summary.purchased_count }} purchased ({{ summary.purchased_total|inr }})</div>
+  </div>
+
+  <div class="flex-1 md:max-w-sm">
+    {% if summary.budget_amount > 0 %}
+      <div class="flex items-center justify-between text-xs font-semibold mb-1.5 tabular-nums">
+        <span class="text-on-surface-muted">Remaining {{ month|short_month_label }} Budget</span>
+        <span class="{% if summary.within_budget %}text-on-brand-green-tint{% else %}text-on-urgent-tint{% endif %}">
+          {% if summary.projected_after_list >= 0 %}
+            {{ summary.remaining_budget|inr }} available
+          {% else %}
+            Over by {{ summary.projected_after_list|inr }}
+          {% endif %}
+        </span>
+      </div>
+      <div class="h-2.5 w-full rounded-full bg-surface-muted overflow-hidden" role="progressbar" aria-valuenow="{{ summary.list_budget_pct }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="h-full rounded-full {% if summary.within_budget %}bg-brand-green{% else %}bg-urgent-red{% endif %}" style="width: {{ summary.list_budget_pct }}%"></div>
+      </div>
+    {% else %}
+      <p class="text-xs text-on-surface-muted">No monthly budget set yet. <a href="{% url 'expenses' %}?month={{ month }}" class="font-semibold text-brand-green-dark dark:text-brand-green underline">Set budget</a></p>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if summary.budget_amount <= 0 %}
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-surface-muted text-on-surface-muted">
+        <span class="material-symbols-rounded text-base">info</span> No budget set
+      </span>
+    {% elif summary.within_budget %}
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-brand-green-tint text-on-brand-green-tint">
+        <span class="material-symbols-rounded text-base">check_circle</span> Within Budget
+      </span>
+    {% else %}
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-urgent-tint text-on-urgent-tint">
+        <span class="material-symbols-rounded text-base">error</span> Over Budget
+      </span>
+    {% endif %}
+  </div>
+</div>

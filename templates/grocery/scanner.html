@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Scan Product{% endblock %}
+
+{% block content %}
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">Product Scanner</h1>
+      <p class="text-sm text-on-surface-muted mt-0.5">Scan a barcode or product label to auto-estimate its expiry date and add to your list or kitchen stock.</p>
+    </div>
+    <button type="button" data-sg-action="open-scanner" class="sg-btn-primary px-6 text-sm inline-flex items-center gap-2 cursor-pointer">
+      <span class="material-symbols-rounded text-lg">qr_code_scanner</span>
+      <span>Open Camera Scanner</span>
+    </button>
+  </div>
+
+  <div class="sg-card p-5">
+    <h2 class="text-base font-bold text-on-surface mb-3">Quick Test Barcodes (Built-in Catalog)</h2>
+    <p class="text-xs text-on-surface-muted mb-4">Tap any item below to open the scanner with an auto-estimated expiry date.</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {% for s in sample_barcodes %}
+        <button type="button" data-sg-action="open-scanner-sample" data-sample="{{ s.barcode }}"
+          class="text-left p-4 rounded-2xl border border-border-subtle hover:border-brand-green/60 bg-surface-card transition cursor-pointer">
+          <div class="font-bold text-sm text-on-surface">{{ s.name }}</div>
+          <div class="text-xs text-on-surface-muted mt-0.5 tabular-nums">Barcode: {{ s.barcode }} · ~{{ s.shelf_life_days }}d shelf life</div>
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

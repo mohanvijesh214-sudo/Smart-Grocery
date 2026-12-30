@@ -1,0 +1,174 @@
+/* Smart Grocery Design System Tokens & Accessible Styles (Light + Dark Mode) */
+:root {
+  --sg-brand-green: #16A34A;
+  --sg-brand-green-dark: #006E2D;
+  --sg-brand-green-tint: #E7F5E3;
+  --sg-on-brand-green-tint: #005320;
+  --sg-accent-orange: #EA580C;
+  --sg-warning-amber: #F59E0B;
+  --sg-warning-tint: #FFEEDE;
+  --sg-on-warning-tint: #653E00;
+  --sg-urgent-red: #DC2626;
+  --sg-urgent-tint: #FFDAD6;
+  --sg-on-urgent-tint: #93000B;
+  --sg-bg: #F8FAF7;
+  --sg-surface-card: #FFFFFF;
+  --sg-surface-muted: #EFF1EE;
+  --sg-surface-hover: #E1E3E0;
+  --sg-text: #191C1B;
+  --sg-text-muted: #444746;
+  --sg-border: #D9E6D5;
+  --sg-outline: #6E7B6C;
+  color-scheme: light;
+}
+
+html.dark,
+html[data-theme="dark"] {
+  --sg-brand-green: #22C55E;
+  --sg-brand-green-dark: #15803D;
+  --sg-brand-green-tint: #102B19;
+  --sg-on-brand-green-tint: #86EFAC;
+  --sg-accent-orange: #FB923C;
+  --sg-warning-amber: #FBBF24;
+  --sg-warning-tint: #332309;
+  --sg-on-warning-tint: #FDE68A;
+  --sg-urgent-red: #F87171;
+  --sg-urgent-tint: #3B1214;
+  --sg-on-urgent-tint: #FCA5A5;
+  --sg-bg: #0F1411;
+  --sg-surface-card: #18201B;
+  --sg-surface-muted: #222C26;
+  --sg-surface-hover: #2C3931;
+  --sg-text: #F0F5F1;
+  --sg-text-muted: #A7B5AA;
+  --sg-border: #2B3B30;
+  --sg-outline: #55695B;
+  color-scheme: dark;
+}
+
+html {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--sg-bg);
+  color: var(--sg-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--sg-bg);
+  color: var(--sg-text);
+  min-height: 100vh;
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+
+/* Native form inputs respect light & dark theme clearly */
+input, select, textarea {
+  color: var(--sg-text);
+  background-color: var(--sg-surface-card);
+  border-color: var(--sg-border);
+}
+
+/* Ensure modals always overlay cleanly regardless of CDN state */
+[data-sg-modal] {
+  background-color: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+[data-sg-modal].hidden {
+  display: none !important;
+}
+[data-sg-modal].sg-modal-open {
+  display: flex !important;
+}
+
+/* Smooth transitions & focus rings (WCAG 2.1 AA) */
+.sg-card {
+  background-color: var(--sg-surface-card);
+  border: 1px solid var(--sg-border);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 18, 0.04), 0 4px 12px rgba(16, 24, 18, 0.02);
+}
+
+.sg-btn-primary {
+  background-color: var(--sg-brand-green-dark);
+  color: #FFFFFF;
+  min-height: 44px;
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 150ms ease-out, transform 120ms ease-out;
+}
+.sg-btn-primary:hover {
+  background-color: #005320;
+}
+html.dark .sg-btn-primary {
+  background-color: #16A34A;
+  color: #FFFFFF;
+}
+html.dark .sg-btn-primary:hover {
+  background-color: #15803D;
+}
+.sg-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.sg-btn-secondary {
+  background-color: var(--sg-surface-card);
+  color: var(--sg-text);
+  border: 1px solid var(--sg-border);
+  min-height: 44px;
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 150ms ease-out;
+}
+.sg-btn-secondary:hover {
+  background-color: var(--sg-surface-muted);
+}
+
+.sg-touch {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dialog / modal animation */
+@keyframes sgModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.sg-modal-panel {
+  animation: sgModalIn 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* HTMX loading indicator */
+.htmx-indicator {
+  display: none;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: inline-flex;
+}
+
+/* Ensure crisp accessible keyboard focus */
+:focus-visible {
+  outline: 2px solid var(--sg-brand-green);
+  outline-offset: 2px;
+}
+
+/* Pulsing ring when voice assistant mic is actively listening */
+@keyframes sgMicPulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+  70% { box-shadow: 0 0 0 16px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+.sg-mic-listening {
+  background-color: var(--sg-urgent-red) !important;
+  animation: sgMicPulse 1.3s ease-out infinite;
+}

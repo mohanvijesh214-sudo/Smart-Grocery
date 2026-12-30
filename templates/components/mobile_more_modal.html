@@ -1,0 +1,45 @@
+{% comment %}Mobile "More" navigation sheet.{% endcomment %}
+<div id="sg-mobile-more-modal" data-sg-modal role="dialog" aria-modal="true" aria-label="More options"
+  class="hidden fixed inset-0 z-50 items-end justify-center">
+  <div class="sg-modal-panel sg-card w-full max-w-lg rounded-t-3xl rounded-b-none p-5 space-y-2">
+    <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
+      <span class="text-base font-bold text-on-surface">{{ household_name }}</span>
+      <button type="button" data-sg-action="close-modal" data-target="sg-mobile-more-modal" aria-label="Close menu" class="sg-touch rounded-full hover:bg-surface-muted flex items-center justify-center cursor-pointer">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+    <button type="button" data-sg-action="open-modal" data-close-first="sg-mobile-more-modal" data-target="sg-quick-add-modal"
+      class="sg-btn-primary w-full flex items-center justify-center gap-2 text-sm mb-2 cursor-pointer">
+      <span class="material-symbols-rounded">add_circle</span>
+      <span>Quick Add Grocery</span>
+    </button>
+    <button type="button" data-sg-action="open-scanner" data-close-first="sg-mobile-more-modal"
+      class="sg-btn-secondary w-full flex items-center justify-center gap-2 text-sm mb-2 cursor-pointer">
+      <span class="material-symbols-rounded">qr_code_scanner</span>
+      <span>Scan Product &amp; Expiry</span>
+    </button>
+    <a href="{% url 'usage_history' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-surface-muted font-semibold text-sm min-h-[44px]">
+      <span class="material-symbols-rounded text-brand-green-dark dark:text-brand-green">history</span>
+      <span>Usage History &amp; Check-In</span>
+    </a>
+    <a href="{% url 'expenses' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-surface-muted font-semibold text-sm min-h-[44px]">
+      <span class="material-symbols-rounded text-brand-green-dark dark:text-brand-green">account_balance_wallet</span>
+      <span>Expenses &amp; Budget</span>
+    </a>
+    <a href="{% url 'settings' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-surface-muted font-semibold text-sm min-h-[44px]">
+      <span class="material-symbols-rounded text-on-surface-muted">settings</span>
+      <span>Settings</span>
+    </a>
+    <button type="button" data-sg-action="toggle-theme" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-surface-muted font-semibold text-sm min-h-[44px] text-left cursor-pointer">
+      <span class="material-symbols-rounded text-on-surface-muted" data-theme-icon>dark_mode</span>
+      <span data-theme-label>Dark mode</span>
+    </button>
+    <form method="post" action="{% url 'logout' %}" class="pt-1 border-t border-border-subtle">
+      {% csrf_token %}
+      <button type="submit" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-urgent-tint hover:text-on-urgent-tint font-semibold text-sm min-h-[44px] text-left text-on-urgent-tint">
+        <span class="material-symbols-rounded">logout</span>
+        <span>Sign Out</span>
+      </button>
+    </form>
+  </div>
+</div>

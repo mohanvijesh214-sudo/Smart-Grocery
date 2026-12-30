@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load grocery_tags %}
+
+{% block title %}Shopping List{% endblock %}
+
+{% block content %}
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">Shopping List</h1>
+      <p class="text-sm sm:text-base text-on-surface-muted mt-0.5">Predicted items based on household usage, low stock, and expiry.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <form method="get" action="{% url 'shopping_list' %}" class="flex items-center">
+        <label for="sl-month" class="sr-only">Month</label>
+        <input id="sl-month" type="month" name="month" value="{{ month }}" onchange="this.form.submit()"
+          class="min-h-[44px] rounded-full border border-border-subtle bg-surface-card px-4 text-sm font-semibold text-on-surface">
+      </form>
+      <form method="post" action="{% url 'generate_shopping_list' %}">
+        {% csrf_token %}
+        <input type="hidden" name="month" value="{{ month }}">
+        <button type="submit" class="sg-btn-primary px-5 text-sm inline-flex items-center gap-2 cursor-pointer">
+          <span class="material-symbols-rounded text-lg">auto_awesome</span>
+          <span>Auto-Generate</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Totals & Budget Comparison Card -->
+  <div id="shopping-totals">
+    {% include "grocery/partials/shopping_totals.html" %}
+  </div>
+
+  {% if summary.needs_estimate_count %}
+    <div class="mb-5 rounded-2xl bg-warning-tint border border-warning-amber/30 px-4 py-3 text-sm text-on-warning-tint flex items-center gap-2.5">
+      <span class="material-symbols-rounded text-xl shrink-0">edit_note</span>
+      <span><strong>{{ summary.needs_estimate_count }} item(s)</strong> don't have 14 days of history yet. Adjust their quantities below to save your estimate.</span>
+    </div>
+  {% endif %}
+
+  <!-- Entries -->
+  {% if summary.entries %}
+    <div class="sg-card overflow-hidden divide-y divide-border-subtle mb-6">
+      {% for entry in summary.entries %}
+        <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center gap-3 {% if entry.purchased %}opacity-65 bg-surface-muted/30{% endif %}">
+          <div class="flex items-start gap-3 flex-1 min-w-0">
+            {% if entry.purchased %}
+              <span class="h-10 w-10 rounded-full bg-brand-green-dark text-white flex items-center justify-center shrink-0" title="Purchased">
+                <span class="material-symbols-rounded">check</span>
+              </span>
+            {% else %}
+              <button type="button"
+                onclick="openPurchaseModal('{{ entry.pk }}', '{{ entry.name|escapejs }}', '{{ entry.quantity|qty_fmt }}', '{{ entry.unit }}', '{{ entry.expected_price }}')"
+                aria-label="Mark {{ entry.name }} as purchased"
+                class="h-10 w-10 rounded-full border-2 border-outline/50 hover:border-brand-green hover:bg-brand-green-tint flex items-center justify-center shrink-0 transition cursor-pointer">
+                <span class="material-symbols-rounded text-lg text-transparent hover:text-on-brand-green-tint">check</span>
+              </button>
+            {% endif %}
+            <div class="min-w-0">
+              <div class="font-bold text-base text-on-surface {% if entry.purchased %}line-through{% endif %} truncate">
+                {{ entry.name }}
+                {% if entry.is_manual %}
+                  <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted text-on-surface-muted align-middle">Manual</span>
+                {% endif %}
+              </div>
+              <div class="text-xs {% if entry.needs_estimate %}text-on-warning-tint font-semibold{% else %}text-on-surface-muted{% endif %} mt-0.5">
+                {% if entry.purchased %}
+                  Purchased for {{ entry.purchased_price|inr }} · Stock &amp; expenses updated
+                {% else %}
+                  {{ entry.reason|default:"Planned purchase" }}
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          {% if not entry.purchased %}
+            <form method="post" action="{% url 'update_shopping_entry' entry.pk %}"
+              hx-post="{% url 'update_shopping_entry' entry.pk %}" hx-target="#shopping-totals" hx-swap="innerHTML"
+              class="flex flex-wrap items-center gap-2 sm:justify-end">
+              {% csrf_token %}
+              <div class="flex items-center gap-1.5">
+                <label for="qty-{{ entry.pk }}" class="sr-only">Quantity</label>
+                <input id="qty-{{ entry.pk }}" name="quantity" type="number" step="any" min="0.001" value="{{ entry.quantity|qty_fmt }}"
+                  hx-trigger="change delay:300ms"
+                  class="w-20 min-h-[42px] rounded-xl border border-outline/40 bg-surface-card px-2.5 text-sm font-semibold text-right tabular-nums">
+                <span class="text-xs font-semibold text-on-surface-muted w-10">{{ entry.unit }}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="text-xs font-semibold text-on-surface-muted">₹</span>
+                <label for="price-{{ entry.pk }}" class="sr-only">Expected price</label>
+                <input id="price-{{ entry.pk }}" name="expected_price" type="number" step="0.01" min="0" value="{{ entry.expected_price }}"
+                  hx-trigger="change delay:300ms"
+                  class="w-24 min-h-[42px] rounded-xl border border-outline/40 bg-surface-card px-2.5 text-sm font-semibold text-right tabular-nums">
+              </div>
+              <button type="submit" class="px-3 min-h-[42px] rounded-full bg-surface-muted hover:bg-surface-hover text-xs font-semibold cursor-pointer">Save</button>
+              <button type="button"
+                onclick="openPurchaseModal('{{ entry.pk }}', '{{ entry.name|escapejs }}', '{{ entry.quantity|qty_fmt }}', '{{ entry.unit }}', '{{ entry.expected_price }}')"
+                class="px-3.5 min-h-[42px] rounded-full bg-brand-green-tint text-on-brand-green-tint text-xs font-bold hover:opacity-90 cursor-pointer">
+                Bought
+              </button>
+              <button type="button" aria-label="Remove {{ entry.name }}"
+                onclick="confirmDelete('{% url 'delete_shopping_entry' entry.pk %}', '{{ entry.name|escapejs }}', 'Remove this item from the shopping list?')"
+                class="sg-touch rounded-full hover:bg-urgent-tint text-on-urgent-tint flex items-center justify-center cursor-pointer">
+                <span class="material-symbols-rounded text-lg">delete</span>
+              </button>
+            </form>
+          {% else %}
+            <div class="text-sm font-bold text-on-brand-green-tint tabular-nums sm:text-right">
+              {{ entry.quantity|qty_fmt }} {{ entry.unit }} · {{ entry.purchased_price|inr }}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="mb-6">
+      {% include "components/empty_state.html" with icon="shopping_cart" title="Your shopping list is empty" description="Click Auto-Generate to predict what your household needs from past usage, or add items manually below." %}
+    </div>
+  {% endif %}
+
+  <!-- Add Manual Entry -->
+  <section class="sg-card p-5">
+    <h2 class="text-lg font-bold text-on-surface mb-3">Add Item Manually</h2>
+    <p class="text-xs text-on-surface-muted mb-4">Manual items are always kept when you regenerate the list.</p>
+    <form method="post" action="{% url 'add_shopping_entry' %}" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+      {% csrf_token %}
+      <input type="hidden" name="month" value="{{ month }}">
+      <div class="sm:col-span-4">
+        <label class="block text-xs font-semibold text-on-surface mb-1">Item name</label>
+        {{ entry_form.name }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-on-surface mb-1">Category</label>
+        {{ entry_form.category }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-on-surface mb-1">Qty</label>
+        {{ entry_form.quantity }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-on-surface mb-1">Unit</label>
+        {{ entry_form.unit }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-on-surface mb-1">Est. ₹</label>
+        {{ entry_form.expected_price }}
+      </div>
+      <div class="sm:col-span-12 flex justify-end">
+        <button type="submit" class="sg-btn-primary px-6 text-sm inline-flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-lg">add</span>
+          <span>Add to List</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Mark As Purchased Modal -->
+  <div id="sg-purchase-modal" data-sg-modal role="dialog" aria-modal="true" aria-labelledby="sg-purchase-title"
+    class="hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sg-modal-panel sg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6">
+      <h2 id="sg-purchase-title" class="text-xl font-bold text-on-surface">Record Purchase</h2>
+      <p class="text-sm text-on-surface-muted mt-0.5">Buying <strong id="sg-purchase-name" class="text-on-surface"></strong> will add a batch to inventory and record the expense.</p>
+      <form id="sg-purchase-form" method="post" action="" class="space-y-4 mt-4">
+        {% csrf_token %}
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sg-purchase-qty" class="block text-xs font-semibold mb-1">Quantity (<span id="sg-purchase-unit"></span>)</label>
+            <input id="sg-purchase-qty" name="actual_quantity" type="number" step="any" min="0.001" required
+              class="w-full rounded-xl border border-outline/40 bg-surface-card px-3 py-2.5 text-base tabular-nums">
+          </div>
+          <div>
+            <label for="sg-purchase-price" class="block text-xs font-semibold mb-1">Actual price (₹)</label>
+            <input id="sg-purchase-price" name="actual_price" type="number" step="0.01" min="0" required
+              class="w-full rounded-xl border border-outline/40 bg-surface-card px-3 py-2.5 text-base tabular-nums">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sg-purchase-date" class="block text-xs font-semibold mb-1">Purchase date</label>
+            <input id="sg-purchase-date" name="purchase_date" type="date" required value="{{ today|date:'Y-m-d' }}"
+              class="w-full rounded-xl border border-outline/40 bg-surface-card px-3 py-2.5 text-sm">
+          </div>
+          <div>
+            <label for="sg-purchase-expiry" class="block text-xs font-semibold mb-1">Expiry (optional)</label>
+            <input id="sg-purchase-expiry" name="expiry_date" type="date"
+              class="w-full rounded-xl border border-outline/40 bg-surface-card px-3 py-2.5 text-sm">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" data-sg-action="close-modal" data-target="sg-purchase-modal" class="sg-btn-secondary px-5 text-sm cursor-pointer">Cancel</button>
+          <button type="submit" class="sg-btn-primary px-5 text-sm cursor-pointer">Confirm Purchase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+  <div class="max-w-xl">
+    <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight mb-1">Kitchen Settings</h1>
+    <p class="text-sm text-on-surface-muted mb-6">Customize household name, alert emails, and prediction safety buffer.</p>
+
+    <div class="sg-card p-6">
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% for field in form %}
+          <div>
+            {% if field.field.widget.input_type == 'checkbox' %}
+              <label class="flex items-center gap-3 cursor-pointer">
+                {{ field }}
+                <span class="text-sm font-semibold text-on-surface">{{ field.label }}</span>
+              </label>
+            {% else %}
+              <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-on-surface mb-1">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% if field.errors %}<p class="text-xs text-urgent-red mt-1">{{ field.errors.0 }}</p>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="pt-2 flex justify-end">
+          <button type="submit" class="sg-btn-primary px-6 text-sm cursor-pointer">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% load grocery_tags %}
+
+{% if items %}
+  <!-- Desktop Table View -->
+  <div class="hidden md:block sg-card overflow-hidden">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-border-subtle bg-surface-muted/50 text-xs font-semibold text-on-surface-muted uppercase tracking-wide">
+          <th class="py-3.5 px-5">Item</th>
+          <th class="py-3.5 px-4">Quantity</th>
+          <th class="py-3.5 px-4">Last Price</th>
+          <th class="py-3.5 px-4">Stock Level</th>
+          <th class="py-3.5 px-4">Status</th>
+          <th class="py-3.5 px-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-border-subtle">
+        {% for row in items %}
+          <tr class="hover:bg-surface-muted/30 transition-colors">
+            <td class="py-4 px-5">
+              <a href="{% url 'item_detail' row.item.pk %}" class="font-bold text-on-surface hover:text-brand-green-dark dark:hover:text-brand-green transition-colors">
+                {{ row.item.name }}
+              </a>
+              <div class="text-xs text-on-surface-muted mt-0.5">
+                {{ row.item.storage_location }} · {{ row.item.get_category_display }}
+                {% if row.nearest_expiry %}· Exp {{ row.nearest_expiry|date:"d M" }}{% endif %}
+              </div>
+            </td>
+            <td class="py-4 px-4 font-semibold text-on-surface tabular-nums whitespace-nowrap">
+              {{ row.total_stock|qty_fmt }} {{ row.item.unit }}
+            </td>
+            <td class="py-4 px-4 font-medium text-on-surface tabular-nums whitespace-nowrap">
+              {{ row.last_price|inr }}
+            </td>
+            <td class="py-4 px-4 w-40">
+              <div class="h-2.5 w-full rounded-full bg-surface-muted overflow-hidden" role="progressbar" aria-valuenow="{{ row.stock_pct }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full rounded-full {% if row.status == 'expired' or row.status == 'out_of_stock' %}bg-urgent-red{% elif row.status == 'expiring' or row.status == 'low' %}bg-warning-amber{% else %}bg-brand-green{% endif %}"
+                  style="width: {{ row.stock_pct }}%"></div>
+              </div>
+            </td>
+            <td class="py-4 px-4">
+              {% include "components/status_badge.html" with status=row.status label=row.status_label %}
+            </td>
+            <td class="py-4 px-5 text-right">
+              <div class="inline-flex items-center gap-1">
+                <a href="{% url 'item_detail' row.item.pk %}" aria-label="Edit {{ row.item.name }}"
+                  class="sg-touch rounded-full hover:bg-surface-muted text-on-surface-muted hover:text-on-surface flex items-center justify-center">
+                  <span class="material-symbols-rounded text-[20px]">edit</span>
+                </a>
+                <button type="button" aria-label="Delete {{ row.item.name }}"
+                  onclick="confirmDelete('{% url 'delete_item' row.item.pk %}', '{{ row.item.name|escapejs }}', 'Past expense reports are preserved safely.')"
+                  class="sg-touch rounded-full hover:bg-urgent-tint text-on-urgent-tint flex items-center justify-center cursor-pointer">
+                  <span class="material-symbols-rounded text-[20px]">delete</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Card View -->
+  <div class="md:hidden space-y-3">
+    {% for row in items %}
+      <article class="sg-card p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <a href="{% url 'item_detail' row.item.pk %}" class="text-base font-bold text-on-surface block truncate">{{ row.item.name }}</a>
+            <p class="text-xs text-on-surface-muted">{{ row.item.storage_location }} · {{ row.item.get_category_display }}</p>
+          </div>
+          {% include "components/status_badge.html" with status=row.status label=row.status_label %}
+        </div>
+        <div class="mt-3 flex items-center justify-between text-sm tabular-nums">
+          <span class="font-bold text-on-surface">{{ row.total_stock|qty_fmt }} {{ row.item.unit }}</span>
+          <span class="text-on-surface-muted">Last paid {{ row.last_price|inr }}</span>
+        </div>
+        <div class="mt-2 h-2 w-full rounded-full bg-surface-muted overflow-hidden">
+          <div class="h-full rounded-full {% if row.status == 'expired' or row.status == 'out_of_stock' %}bg-urgent-red{% elif row.status == 'expiring' or row.status == 'low' %}bg-warning-amber{% else %}bg-brand-green{% endif %}"
+            style="width: {{ row.stock_pct }}%"></div>
+        </div>
+        <div class="mt-3 flex items-center justify-end gap-2">
+          <a href="{% url 'item_detail' row.item.pk %}" class="min-h-[40px] px-4 rounded-full bg-surface-muted text-sm font-semibold text-on-surface inline-flex items-center gap-1">
+            <span class="material-symbols-rounded text-base">edit</span> Manage
+          </a>
+          <button type="button" onclick="confirmDelete('{% url 'delete_item' row.item.pk %}', '{{ row.item.name|escapejs }}', 'Past expense reports are preserved safely.')"
+            class="min-h-[40px] px-3 rounded-full bg-urgent-tint text-on-urgent-tint text-sm font-semibold inline-flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-rounded text-base">delete</span>
+          </button>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  {% include "components/empty_state.html" with icon="inventory_2" title="No groceries found" description="Try clearing your search filter, or add your first household item to start tracking stock and expiry dates." cta_label="Add Grocery" cta_icon="add" cta_onclick="openModal('sg-quick-add-modal')" %}
+{% endif %}

@@ -1,0 +1,9 @@
+Django>=5.2,<7.0
+pandas>=2.2
+celery>=5.4
+redis>=5.0
+python-dotenv>=1.0
+python-dateutil>=2.9
+psycopg[binary]>=3.2
+pytest>=8.0
+pytest-django>=4.9

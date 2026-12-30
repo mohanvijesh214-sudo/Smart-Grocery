@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% load grocery_tags %}
+
+{% block title %}Expiry Alerts{% endblock %}
+
+{% block content %}
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">Expiry Alerts</h1>
+      <p class="text-sm sm:text-base text-on-surface-muted mt-0.5">Use items before they spoil, or log waste to keep your household budget accurate.</p>
+    </div>
+    <form method="post" action="{% url 'refresh_alerts' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'expiry_alerts' %}">
+      <button type="submit" class="sg-btn-secondary px-4 text-sm inline-flex items-center gap-1.5 cursor-pointer">
+        <span class="material-symbols-rounded text-lg">refresh</span>
+        <span>Re-check Dates</span>
+      </button>
+    </form>
+  </div>
+
+  {% if not groups.expired and not groups.within_3_days and not groups.within_7_days and not groups.later %}
+    {% include "components/empty_state.html" with icon="verified" title="No dated batches in stock" description="When you add groceries with expiry dates, they will automatically be grouped here so nothing goes to waste." cta_label="Add Grocery" cta_icon="add" cta_onclick="openModal('sg-quick-add-modal')" %}
+  {% else %}
+    <!-- Expired -->
+    <section class="mb-7">
+      <h2 class="text-base font-bold text-on-surface flex items-center gap-2 mb-3">
+        <span class="material-symbols-rounded text-urgent-red">error</span>
+        <span>Expired ({{ groups.expired|length }})</span>
+      </h2>
+      {% if groups.expired %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for entry in groups.expired %}
+            <article class="sg-card p-4 border-urgent-red/30">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-on-surface">{{ entry.batch.item.name }}</h3>
+                  <p class="text-xs text-on-surface-muted tabular-nums mt-0.5">
+                    {{ entry.batch.quantity_remaining|qty_fmt }} {{ entry.batch.item.unit }} · {{ entry.batch.price|inr }}
+                  </p>
+                  <p class="text-xs text-on-urgent-tint font-medium mt-0.5">Expired {{ entry.batch.expiry_date|date:"d M Y" }}</p>
+                </div>
+                {% include "components/status_badge.html" with status="expired" label="Expired" %}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="consumed">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand-green-tint text-on-brand-green-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Used
+                  </button>
+                </form>
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="wasted">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-urgent-tint text-on-urgent-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Wasted
+                  </button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-on-surface-muted sg-card p-4">No expired items — great job keeping waste at zero!</p>
+      {% endif %}
+    </section>
+
+    <!-- Within 3 Days -->
+    <section class="mb-7">
+      <h2 class="text-base font-bold text-on-surface flex items-center gap-2 mb-3">
+        <span class="material-symbols-rounded text-accent-orange">warning</span>
+        <span>Within 3 Days ({{ groups.within_3_days|length }})</span>
+      </h2>
+      {% if groups.within_3_days %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for entry in groups.within_3_days %}
+            <article class="sg-card p-4 border-warning-amber/40">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-on-surface">{{ entry.batch.item.name }}</h3>
+                  <p class="text-xs text-on-surface-muted tabular-nums mt-0.5">
+                    {{ entry.batch.quantity_remaining|qty_fmt }} {{ entry.batch.item.unit }} · {{ entry.batch.price|inr }}
+                  </p>
+                  <p class="text-xs text-on-warning-tint font-medium mt-0.5">
+                    {% if entry.days_left == 0 %}Expires today{% elif entry.days_left == 1 %}Expires tomorrow{% else %}In {{ entry.days_left }} days{% endif %} ({{ entry.batch.expiry_date|date:"d M" }})
+                  </p>
+                </div>
+                {% if entry.days_left <= 1 %}
+                  {% include "components/status_badge.html" with status="expired" label="1 Day" %}
+                {% else %}
+                  {% include "components/status_badge.html" with status="expiring" label=entry.days_left|stringformat:"d Days" %}
+                {% endif %}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="consumed">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand-green-tint text-on-brand-green-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Used
+                  </button>
+                </form>
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="wasted">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-urgent-tint text-on-urgent-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Wasted
+                  </button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-on-surface-muted sg-card p-4">Nothing expiring in the next 3 days.</p>
+      {% endif %}
+    </section>
+
+    <!-- Within 7 Days -->
+    <section class="mb-7">
+      <h2 class="text-base font-bold text-on-surface flex items-center gap-2 mb-3">
+        <span class="material-symbols-rounded text-warning-amber">schedule</span>
+        <span>Within 7 Days ({{ groups.within_7_days|length }})</span>
+      </h2>
+      {% if groups.within_7_days %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for entry in groups.within_7_days %}
+            <article class="sg-card p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-on-surface">{{ entry.batch.item.name }}</h3>
+                  <p class="text-xs text-on-surface-muted tabular-nums mt-0.5">
+                    {{ entry.batch.quantity_remaining|qty_fmt }} {{ entry.batch.item.unit }} · Best before {{ entry.batch.expiry_date|date:"d M" }}
+                  </p>
+                </div>
+                {% include "components/status_badge.html" with status="expiring" label=entry.days_left|stringformat:"d Days" %}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="consumed">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-brand-green-tint text-on-brand-green-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Used
+                  </button>
+                </form>
+                <form method="post" action="{% url 'resolve_batch' entry.batch.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="wasted">
+                  <button type="submit" class="w-full min-h-[44px] rounded-full bg-urgent-tint text-on-urgent-tint text-sm font-bold hover:opacity-90 cursor-pointer">
+                    Wasted
+                  </button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-on-surface-muted sg-card p-4">Nothing expiring between 4 and 7 days from now.</p>
+      {% endif %}
+    </section>
+
+    <!-- Later -->
+    {% if groups.later %}
+      <section>
+        <h2 class="text-base font-bold text-on-surface flex items-center gap-2 mb-3">
+          <span class="material-symbols-rounded text-brand-green">check_circle</span>
+          <span>Later ({{ groups.later|length }})</span>
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for entry in groups.later %}
+            <article class="sg-card p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-on-surface">{{ entry.batch.item.name }}</h3>
+                  <p class="text-xs text-on-surface-muted tabular-nums mt-0.5">
+                    {{ entry.batch.quantity_remaining|qty_fmt }} {{ entry.batch.item.unit }} · In {{ entry.days_left }} days
+                  </p>
+                </div>
+                {% include "components/status_badge.html" with status="in_stock" label=entry.days_left|stringformat:"d Days" %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

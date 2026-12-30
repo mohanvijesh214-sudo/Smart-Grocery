@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% load grocery_tags %}
+
+{% block title %}{{ item.name }}{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <a href="{% url 'inventory' %}" class="inline-flex items-center gap-1 text-sm font-semibold text-on-surface-muted hover:text-on-surface">
+      <span class="material-symbols-rounded text-lg">arrow_back</span> Back to Inventory
+    </a>
+  </div>
+
+  <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+    <div>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl sm:text-3xl font-bold text-on-surface">{{ item.name }}</h1>
+        {% include "components/status_badge.html" with status=summary.status label=summary.status_label %}
+      </div>
+      <p class="text-sm text-on-surface-muted mt-1">{{ item.storage_location }} · {{ item.get_category_display }} · Unit: {{ item.unit }}</p>
+    </div>
+    <button type="button" onclick="confirmDelete('{% url 'delete_item' item.pk %}', '{{ item.name|escapejs }}', 'Past expense reports will remain accurate.')"
+      class="min-h-[44px] px-4 rounded-full bg-urgent-tint text-on-urgent-tint text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+      <span class="material-symbols-rounded text-lg">delete</span> Remove Item
+    </button>
+  </div>
+
+  <!-- Key Metrics & Monthly Prediction -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="sg-card p-5">
+      <div class="text-xs font-semibold text-on-surface-muted uppercase">Usable Stock</div>
+      <div class="text-3xl font-bold text-on-surface tabular-nums mt-1">{{ summary.usable_stock|qty_fmt }} {{ item.unit }}</div>
+      <div class="text-xs text-on-surface-muted mt-1">Min level: {{ item.low_stock_threshold|qty_fmt }} {{ item.unit }}</div>
+    </div>
+
+    <div class="sg-card p-5 md:col-span-2">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold text-on-surface-muted uppercase">Monthly Prediction ({{ prediction.target_month|month_label }})</div>
+          {% if prediction.needs_estimate %}
+            <div class="text-lg font-bold text-on-warning-tint mt-1">Not enough history yet</div>
+          {% else %}
+            <div class="text-2xl font-bold text-on-surface tabular-nums mt-1">
+              Suggest buying {{ prediction.required_quantity|qty_fmt }} {{ item.unit }}
+              <span class="text-sm font-medium text-on-surface-muted">(~{{ prediction.expected_price|inr }})</span>
+            </div>
+          {% endif %}
+          <p class="text-xs text-on-surface-muted mt-1">{{ prediction.explanation }}</p>
+        </div>
+        <span class="h-10 w-10 rounded-full bg-brand-green-tint text-on-brand-green-tint flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded">auto_graph</span>
+        </span>
+      </div>
+      {% if prediction.needs_estimate or not prediction.has_enough_history %}
+        <form method="post" class="mt-3 flex flex-wrap items-center gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_estimate">
+          <input type="number" step="any" min="0" name="manual_monthly_estimate" value="{{ item.manual_monthly_estimate|default:'' }}"
+            placeholder="Monthly estimate ({{ item.unit }})"
+            class="min-h-[42px] w-48 rounded-xl border border-outline/40 bg-surface-card px-3 text-sm tabular-nums">
+          <button type="submit" class="sg-btn-primary px-4 text-xs cursor-pointer">Save Estimate</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Batches -->
+    <section class="sg-card p-5 lg:col-span-7">
+      <h2 class="text-lg font-bold text-on-surface mb-4">Purchase Batches (FEFO Order)</h2>
+      {% if batches %}
+        <div class="space-y-3 mb-6">
+          {% for b in batches %}
+            <div class="p-3.5 rounded-2xl border border-border-subtle flex flex-wrap items-center justify-between gap-3 {% if b.quantity_remaining <= 0 %}opacity-60{% endif %}">
+              <div>
+                <div class="font-bold text-sm text-on-surface tabular-nums">
+                  {{ b.quantity_remaining|qty_fmt }} / {{ b.quantity_bought|qty_fmt }} {{ item.unit }} remaining
+                  <span class="text-on-surface-muted font-medium">· {{ b.price|inr }}</span>
+                </div>
+                <div class="text-xs text-on-surface-muted mt-0.5">
+                  Bought {{ b.purchase_date|date:"d M Y" }}
+                  {% if b.expiry_date %}· Expires {{ b.expiry_date|date:"d M Y" }}{% else %}· No expiry{% endif %}
+                </div>
+              </div>
+              <form method="post" action="{% url 'update_batch_expiry' b.pk %}" class="flex items-center gap-2">
+                {% csrf_token %}
+                <input type="date" name="expiry_date" value="{% if b.expiry_date %}{{ b.expiry_date|date:'Y-m-d' }}{% endif %}"
+                  class="rounded-lg border border-outline/40 bg-surface-card px-2 py-1.5 text-xs">
+                <button type="submit" class="px-3 py-1.5 rounded-full bg-surface-muted text-xs font-semibold hover:bg-surface-hover cursor-pointer">Update</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-on-surface-muted mb-5">No batches recorded yet.</p>
+      {% endif %}
+
+      <h3 class="text-base font-bold text-on-surface mb-3 pt-4 border-t border-border-subtle">Add Purchase Batch</h3>
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_batch">
+        {% if batch_form.non_field_errors %}
+          <div class="rounded-xl bg-urgent-tint text-on-urgent-tint px-3 py-2 text-xs font-medium">{{ batch_form.non_field_errors.0 }}</div>
+        {% endif %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-on-surface mb-1">Quantity</label>
+            {{ batch_form.quantity_bought }}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-on-surface mb-1">Unit</label>
+            {{ batch_form.unit }}
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-semibold text-on-surface mb-1">Total price (₹)</label>
+            {{ batch_form.price }}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-on-surface mb-1">Purchase date</label>
+            {{ batch_form.purchase_date }}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-on-surface mb-1">Expiry date (optional)</label>
+            {{ batch_form.expiry_date }}
+          </div>
+        </div>
+        <button type="submit" class="sg-btn-primary px-5 text-sm cursor-pointer">Add Batch</button>
+      </form>
+    </section>
+
+    <!-- Edit Item -->
+    <section class="sg-card p-5 lg:col-span-5">
+      <h2 class="text-lg font-bold text-on-surface mb-4">Item Details</h2>
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit_item">
+        {% for field in item_form %}
+          <div>
+            <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-on-surface mb-1">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<p class="text-xs text-urgent-red mt-1">{{ field.errors.0 }}</p>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="sg-btn-primary w-full text-sm cursor-pointer">Save Changes</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

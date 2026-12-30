@@ -1,0 +1,256 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Smart Grocery{% endblock %} · {{ household_name|default:"Smart Grocery" }}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/logo.png' %}">
+  <script>
+    (function () {
+      try {
+        const saved = window.localStorage.getItem("sg-theme");
+        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+          colors: {
+            "brand-green": "var(--sg-brand-green)",
+            "brand-green-dark": "var(--sg-brand-green-dark)",
+            "brand-green-tint": "var(--sg-brand-green-tint)",
+            "on-brand-green-tint": "var(--sg-on-brand-green-tint)",
+            "accent-orange": "var(--sg-accent-orange)",
+            "warning-amber": "var(--sg-warning-amber)",
+            "warning-tint": "var(--sg-warning-tint)",
+            "on-warning-tint": "var(--sg-on-warning-tint)",
+            "urgent-red": "var(--sg-urgent-red)",
+            "urgent-tint": "var(--sg-urgent-tint)",
+            "on-urgent-tint": "var(--sg-on-urgent-tint)",
+            "surface": "var(--sg-bg)",
+            "surface-card": "var(--sg-surface-card)",
+            "surface-muted": "var(--sg-surface-muted)",
+            "surface-hover": "var(--sg-surface-hover)",
+            "on-surface": "var(--sg-text)",
+            "on-surface-muted": "var(--sg-text-muted)",
+            "border-subtle": "var(--sg-border)",
+            "outline": "var(--sg-outline)",
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=3">
+  <style>
+    .material-symbols-rounded { font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-surface text-on-surface antialiased overflow-x-hidden">
+  {% csrf_token %}
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-brand-green-dark focus:px-4 focus:py-2 focus:text-white">
+    Skip to main content
+  </a>
+
+  <div class="min-h-screen flex">
+    <!-- Desktop Fixed Sidebar (256px) -->
+    <aside aria-label="Main navigation" class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-surface-card border-r border-border-subtle z-30">
+      <div class="p-5 pb-3">
+        <a href="{% url 'dashboard' %}" class="flex items-center gap-3 group">
+          <img src="{% static 'img/logo.png' %}" alt="Smart Grocery logo"
+            class="h-11 w-11 rounded-2xl object-cover shrink-0 shadow-sm border border-border-subtle">
+          <div class="min-w-0">
+            <div class="text-base font-bold text-on-surface leading-tight truncate">Smart Grocery</div>
+            <div class="text-xs font-medium text-on-surface-muted truncate">{{ household_name }}</div>
+          </div>
+        </a>
+
+        <button type="button" data-sg-action="open-modal" data-target="sg-quick-add-modal"
+          class="sg-btn-primary w-full mt-5 px-4 flex items-center justify-center gap-2 text-sm shadow-sm cursor-pointer">
+          <span class="material-symbols-rounded text-xl">add_circle</span>
+          <span>Quick Add</span>
+        </button>
+        <button type="button" data-sg-action="open-scanner"
+          class="sg-btn-secondary w-full mt-2 px-4 flex items-center justify-center gap-2 text-sm cursor-pointer">
+          <span class="material-symbols-rounded text-lg">qr_code_scanner</span>
+          <span>Scan Product</span>
+        </button>
+      </div>
+
+      <nav class="flex-1 px-3 py-3 space-y-1 overflow-y-auto" aria-label="Sidebar links">
+        <a href="{% url 'dashboard' %}"
+          class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'dashboard' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>
+          <span class="material-symbols-rounded text-[21px]">dashboard</span>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'inventory' %}"
+          class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'inventory' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'inventory' %}aria-current="page"{% endif %}>
+          <span class="material-symbols-rounded text-[21px]">inventory_2</span>
+          <span>Inventory</span>
+        </a>
+        <a href="{% url 'shopping_list' %}"
+          class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'shopping' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'shopping' %}aria-current="page"{% endif %}>
+          <span class="material-symbols-rounded text-[21px]">shopping_cart</span>
+          <span>Shopping List</span>
+        </a>
+        <a href="{% url 'expiry_alerts' %}"
+          class="flex items-center justify-between gap-2 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'expiry' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'expiry' %}aria-current="page"{% endif %}>
+          <span class="flex items-center gap-3">
+            <span class="material-symbols-rounded text-[21px]">notifications_active</span>
+            <span>Expiry Alerts</span>
+          </span>
+          {% if expiry_badge_count %}
+            <span class="inline-flex items-center justify-center min-w-[24px] h-6 px-2 rounded-full text-xs font-bold bg-urgent-tint text-on-urgent-tint tabular-nums" aria-label="{{ expiry_badge_count }} expiry alerts">
+              {{ expiry_badge_count }}
+            </span>
+          {% endif %}
+        </a>
+        <a href="{% url 'usage_history' %}"
+          class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'usage' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'usage' %}aria-current="page"{% endif %}>
+          <span class="material-symbols-rounded text-[21px]">history</span>
+          <span>Usage History</span>
+        </a>
+        <a href="{% url 'expenses' %}"
+          class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px] transition-colors {% if active_nav == 'expenses' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface hover:bg-surface-muted{% endif %}"
+          {% if active_nav == 'expenses' %}aria-current="page"{% endif %}>
+          <span class="material-symbols-rounded text-[21px]">account_balance_wallet</span>
+          <span>Expenses</span>
+        </a>
+      </nav>
+
+      <div class="p-3 border-t border-border-subtle space-y-1">
+        <button type="button" data-sg-action="toggle-theme" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-medium text-on-surface-muted hover:bg-surface-muted min-h-[44px] cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]" data-theme-icon>dark_mode</span>
+          <span data-theme-label>Dark mode</span>
+        </button>
+        <a href="{% url 'settings' %}" class="flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-medium min-h-[44px] {% if active_nav == 'settings' %}bg-brand-green-tint text-on-brand-green-tint{% else %}text-on-surface-muted hover:bg-surface-muted{% endif %}">
+          <span class="material-symbols-rounded text-[20px]">settings</span>
+          <span>Settings</span>
+        </a>
+        <form method="post" action="{% url 'logout' %}" class="pt-1">
+          {% csrf_token %}
+          <button type="submit" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-medium text-on-surface-muted hover:bg-surface-muted min-h-[44px] cursor-pointer text-left">
+            <span class="material-symbols-rounded text-[20px]">account_circle</span>
+            <span class="truncate">{{ request.user.get_full_name|default:request.user.username }} · Sign Out</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0 lg:pl-64">
+      <!-- Toast / Flash Messages -->
+      {% if messages %}
+        <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-full sm:max-w-md z-50 space-y-2 pointer-events-none" aria-live="polite">
+          {% for message in messages %}
+            <div data-toast-item {% if message.tags != 'error' %}data-toast-auto{% endif %}
+              class="pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-2xl border shadow-lg text-sm font-medium
+              {% if message.tags == 'error' %}bg-urgent-tint border-urgent-red/30 text-on-urgent-tint
+              {% elif message.tags == 'warning' %}bg-warning-tint border-warning-amber/30 text-on-warning-tint
+              {% elif message.tags == 'success' %}bg-brand-green-tint border-brand-green/30 text-on-brand-green-tint
+              {% else %}bg-surface-card border-border-subtle text-on-surface{% endif %}">
+              <span class="material-symbols-rounded text-xl shrink-0">
+                {% if message.tags == 'error' %}error{% elif message.tags == 'warning' %}warning{% elif message.tags == 'success' %}check_circle{% else %}info{% endif %}
+              </span>
+              <span class="flex-1">{{ message }}</span>
+              <button type="button" data-sg-action="dismiss-parent" class="opacity-70 hover:opacity-100 p-0.5 cursor-pointer" aria-label="Dismiss message">
+                <span class="material-symbols-rounded text-lg">close</span>
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main id="main-content" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-28 lg:py-8">
+        <!-- Mobile Top-Left Brand Bar -->
+        <div class="flex lg:hidden items-center justify-between mb-4 pb-3 border-b border-border-subtle">
+          <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 min-w-0">
+            <img src="{% static 'img/logo.png' %}" alt="Smart Grocery logo"
+              class="h-9 w-9 rounded-xl object-cover shrink-0 shadow-sm border border-border-subtle">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-on-surface leading-tight truncate">Smart Grocery</div>
+              <div class="text-[11px] font-medium text-on-surface-muted truncate">{{ household_name }}</div>
+            </div>
+          </a>
+          <button type="button" data-sg-action="open-modal" data-target="sg-quick-add-modal"
+            class="min-h-[38px] px-3.5 rounded-full bg-brand-green-dark text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer">
+            <span class="material-symbols-rounded text-base">add</span>
+            <span>Add</span>
+          </button>
+        </div>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (4 primary + More) -->
+  <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-0 inset-x-0 bg-surface-card/95 backdrop-blur border-t border-border-subtle z-30">
+    <div class="grid grid-cols-5 h-16 max-w-lg mx-auto">
+      <a href="{% url 'dashboard' %}" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold {% if active_nav == 'dashboard' %}text-brand-green-dark dark:text-brand-green{% else %}text-on-surface-muted{% endif %}">
+        <span class="material-symbols-rounded text-[22px]">dashboard</span>
+        <span>Home</span>
+      </a>
+      <a href="{% url 'inventory' %}" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold {% if active_nav == 'inventory' %}text-brand-green-dark dark:text-brand-green{% else %}text-on-surface-muted{% endif %}">
+        <span class="material-symbols-rounded text-[22px]">inventory_2</span>
+        <span>Inventory</span>
+      </a>
+      <a href="{% url 'shopping_list' %}" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold {% if active_nav == 'shopping' %}text-brand-green-dark dark:text-brand-green{% else %}text-on-surface-muted{% endif %}">
+        <span class="material-symbols-rounded text-[22px]">shopping_cart</span>
+        <span>List</span>
+      </a>
+      <a href="{% url 'expiry_alerts' %}" class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold {% if active_nav == 'expiry' %}text-brand-green-dark dark:text-brand-green{% else %}text-on-surface-muted{% endif %}">
+        <span class="material-symbols-rounded text-[22px]">notifications</span>
+        <span>Expiry</span>
+        {% if expiry_badge_count %}
+          <span class="absolute top-1.5 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-urgent-red text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+            {{ expiry_badge_count }}
+          </span>
+        {% endif %}
+      </a>
+      <button type="button" data-sg-action="open-modal" data-target="sg-mobile-more-modal" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-on-surface-muted cursor-pointer">
+        <span class="material-symbols-rounded text-[22px]">more_horiz</span>
+        <span>More</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile More Sheet -->
+  {% include "components/mobile_more_modal.html" %}
+
+  <!-- Global Quick Add Modal -->
+  {% include "components/quick_add_modal.html" %}
+
+  <!-- Global Confirm Delete Modal -->
+  {% include "components/confirm_delete_modal.html" %}
+
+  <!-- Global Product Scanner Modal -->
+  {% include "components/product_scanner_modal.html" %}
+
+  <!-- Global Floating Right-Corner Mic & Voice Assistant -->
+  {% include "components/voice_assistant.html" %}
+
+  <script src="{% static 'js/app.js' %}?v=3"></script>
+  <script src="{% static 'js/smart_assistant.js' %}?v=1"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

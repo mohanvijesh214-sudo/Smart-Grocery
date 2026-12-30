@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% load grocery_tags %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">Home Kitchen Overview</h1>
+      <p class="text-sm sm:text-base text-on-surface-muted mt-0.5">{{ greeting }}, {{ request.user.first_name|default:request.user.username }}. Here is what needs attention today.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <form method="post" action="{% url 'refresh_alerts' %}">
+        {% csrf_token %}
+        <button type="submit" class="sg-btn-secondary px-4 text-sm inline-flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-lg">refresh</span>
+          <span class="hidden sm:inline">Refresh Alerts</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3-day check-in reminder banner -->
+  {% if remind_checkin %}
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning-tint border border-warning-amber/30 px-4 py-3.5 text-on-warning-tint">
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-rounded text-2xl shrink-0">notifications_active</span>
+        <p class="text-sm font-semibold">
+          {% if days_since_checkin is not None %}
+            It has been {{ days_since_checkin }} days since your last check-in.
+          {% else %}
+            Log your first grocery usage to start monthly predictions.
+          {% endif %}
+        </p>
+      </div>
+      <a href="{% url 'usage_history' %}" class="min-h-[40px] px-4 rounded-full bg-surface-card text-on-surface text-xs font-bold inline-flex items-center gap-1 hover:bg-surface-muted">
+        Log Usage <span class="material-symbols-rounded text-base">arrow_forward</span>
+      </a>
+    </div>
+  {% endif %}
+
+  <!-- 4 Summary Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+    <a href="{% url 'inventory' %}" class="sg-card p-4 sm:p-5 hover:border-brand-green/50 transition-colors block">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs sm:text-sm font-semibold text-on-surface-muted">Total Items</span>
+        <span class="h-9 w-9 rounded-full bg-brand-green-tint text-on-brand-green-tint flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded text-lg">inventory_2</span>
+        </span>
+      </div>
+      <div class="text-3xl font-bold text-on-surface tabular-nums">{{ inv_counts.total }}</div>
+      <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-on-brand-green-tint">
+        <span class="material-symbols-rounded text-[15px]">check_circle</span>
+        <span>{{ inv_counts.in_stock }} well stocked</span>
+      </p>
+    </a>
+
+    <a href="{% url 'inventory' %}?status=low" class="sg-card p-4 sm:p-5 hover:border-warning-amber/60 transition-colors block">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs sm:text-sm font-semibold text-on-surface-muted">Low Stock</span>
+        <span class="h-9 w-9 rounded-full bg-warning-tint text-on-warning-tint flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded text-lg">warning</span>
+        </span>
+      </div>
+      <div class="text-3xl font-bold text-on-surface tabular-nums">{{ inv_counts.low }}</div>
+      <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-on-warning-tint">
+        <span class="material-symbols-rounded text-[15px]">shopping_cart</span>
+        <span>{{ shopping_summary.unpurchased_count }} on list</span>
+      </p>
+    </a>
+
+    <a href="{% url 'expiry_alerts' %}" class="sg-card p-4 sm:p-5 hover:border-urgent-red/50 transition-colors block">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs sm:text-sm font-semibold text-on-surface-muted">Expiring Soon</span>
+        <span class="h-9 w-9 rounded-full bg-urgent-tint text-on-urgent-tint flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded text-lg">schedule</span>
+        </span>
+      </div>
+      <div class="text-3xl font-bold text-on-surface tabular-nums">{{ expiry_groups.total_alert_count }}</div>
+      <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold {% if expiry_groups.expired %}text-on-urgent-tint{% else %}text-on-surface-muted{% endif %}">
+        <span class="material-symbols-rounded text-[15px]">{% if expiry_groups.expired %}error{% else %}check{% endif %}</span>
+        <span>{{ expiry_groups.expired|length }} expired</span>
+      </p>
+    </a>
+
+    <a href="{% url 'expenses' %}" class="sg-card p-4 sm:p-5 hover:border-brand-green/50 transition-colors block">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs sm:text-sm font-semibold text-on-surface-muted">{{ month|short_month_label }} Spend</span>
+        <span class="h-9 w-9 rounded-full bg-brand-green-tint text-on-brand-green-tint flex items-center justify-center shrink-0 font-bold text-base">
+          ₹
+        </span>
+      </div>
+      <div class="flex flex-wrap items-baseline gap-1.5 tabular-nums">
+        <span class="text-2xl sm:text-3xl font-bold text-on-surface">{{ expense.spent|inr }}</span>
+        {% if expense.budget_amount > 0 %}
+          <span class="text-xs sm:text-sm text-on-surface-muted">/ {{ expense.budget_amount|inr }}</span>
+        {% endif %}
+      </div>
+      <div class="mt-3 h-2 w-full rounded-full bg-surface-muted overflow-hidden" role="progressbar" aria-valuenow="{{ expense.bar_pct }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="h-full rounded-full transition-all {% if expense.alert_level == 'exceeded_100' %}bg-urgent-red{% elif expense.alert_level == 'warning_80' %}bg-warning-amber{% else %}bg-brand-green{% endif %}"
+          style="width: {{ expense.bar_pct }}%"></div>
+      </div>
+    </a>
+  </div>
+
+  <!-- Chart + Notifications -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+    <section class="sg-card p-5 lg:col-span-7 flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-on-surface">Weekly Consumption</h2>
+          <p class="text-xs text-on-surface-muted">Used vs wasted quantities across the last 7 days</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-green-tint text-on-brand-green-tint tabular-nums">
+          <span class="material-symbols-rounded text-[15px]">eco</span>
+          {{ weekly.efficiency_pct }}% used
+        </span>
+      </div>
+      <div class="relative flex-1 min-h-[240px]">
+        <canvas id="weeklyChart" aria-label="Weekly consumption chart"></canvas>
+      </div>
+    </section>
+
+    <section class="sg-card p-5 lg:col-span-5 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-on-surface">Alerts &amp; Updates</h2>
+        <a href="{% url 'expiry_alerts' %}" class="text-sm font-semibold text-brand-green-dark dark:text-brand-green hover:underline">View all</a>
+      </div>
+
+      {% if notifications %}
+        <div class="space-y-2.5 flex-1">
+          {% for n in notifications %}
+            <div class="flex items-start justify-between gap-2.5 p-3.5 rounded-2xl
+              {% if n.severity == 'urgent' %}bg-urgent-tint text-on-urgent-tint
+              {% elif n.severity == 'warning' %}bg-warning-tint text-on-warning-tint
+              {% else %}bg-brand-green-tint text-on-brand-green-tint{% endif %}">
+              <span class="material-symbols-rounded text-xl shrink-0 mt-0.5">
+                {% if n.severity == 'urgent' %}error{% elif n.severity == 'warning' %}warning{% else %}info{% endif %}
+              </span>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-bold leading-snug">{{ n.title }}</p>
+                <p class="text-xs opacity-90 mt-0.5">{{ n.message }}</p>
+              </div>
+              {% if not n.read %}
+                <form method="post" action="{% url 'notification_read' n.pk %}" hx-post="{% url 'notification_read' n.pk %}" hx-swap="outerHTML">
+                  {% csrf_token %}
+                  <button type="submit" title="Mark read" aria-label="Mark notification read" class="p-1 rounded-full hover:bg-black/10 cursor-pointer">
+                    <span class="material-symbols-rounded text-base">done</span>
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="flex-1 flex flex-col items-center justify-center text-center py-6">
+          <div class="h-12 w-12 rounded-2xl bg-brand-green-tint text-on-brand-green-tint flex items-center justify-center mb-2">
+            <span class="material-symbols-rounded text-2xl">verified</span>
+          </div>
+          <p class="text-sm font-bold text-on-surface">Everything looks fresh</p>
+          <p class="text-xs text-on-surface-muted mt-0.5">No expiring or low-stock alerts right now.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Quick Actions -->
+  <section>
+    <h2 class="text-lg font-bold text-on-surface mb-3">Quick Actions</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <a href="{% url 'usage_history' %}" class="sg-card p-4 flex items-center gap-3.5 hover:border-brand-green/50 transition-colors">
+        <span class="h-11 w-11 rounded-full bg-brand-green-tint text-on-brand-green-tint font-bold flex items-center justify-center shrink-0">+1</span>
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-on-surface">Log Used Item</div>
+          <div class="text-xs text-on-surface-muted truncate">Fast +/- check-in</div>
+        </div>
+      </a>
+
+      <a href="{% url 'shopping_list' %}" class="sg-card p-4 flex items-center gap-3.5 hover:border-warning-amber/60 transition-colors">
+        <span class="h-11 w-11 rounded-full bg-warning-tint text-on-warning-tint flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded">checklist</span>
+        </span>
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-on-surface">Open Shopping List</div>
+          <div class="text-xs text-on-surface-muted truncate">{{ shopping_summary.unpurchased_count }} items to buy ({{ shopping_summary.unpurchased_total|inr }})</div>
+        </div>
+      </a>
+
+      <a href="{% url 'inventory' %}" class="sg-card p-4 flex items-center gap-3.5 hover:border-outline/50 transition-colors">
+        <span class="h-11 w-11 rounded-full bg-surface-muted text-on-surface flex items-center justify-center shrink-0">
+          <span class="material-symbols-rounded">search</span>
+        </span>
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-on-surface">Check Kitchen Stock</div>
+          <div class="text-xs text-on-surface-muted truncate">{{ inv_counts.total }} items tracked</div>
+        </div>
+      </a>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ weekly|json_script:"weekly-chart-data" }}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const weeklyData = JSON.parse(document.getElementById("weekly-chart-data").textContent);
+    let chartInstance = null;
+
+    function buildChart() {
+      const ctx = document.getElementById("weeklyChart");
+      if (!ctx || typeof Chart === "undefined") return;
+      if (chartInstance) chartInstance.destroy();
+      const green = window.sgCssVar("--sg-brand-green", "#16A34A");
+      const red = window.sgCssVar("--sg-urgent-red", "#DC2626");
+      const muted = window.sgCssVar("--sg-text-muted", "#444746");
+      const border = window.sgCssVar("--sg-border", "#D9E6D5");
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: weeklyData.labels,
+          datasets: [
+            { label: "Used", data: weeklyData.consumed, backgroundColor: green, borderRadius: 8, barPercentage: 0.55 },
+            { label: "Wasted", data: weeklyData.wasted, backgroundColor: red, borderRadius: 8, barPercentage: 0.55 },
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "top",
+              align: "end",
+              labels: { color: muted, usePointStyle: true, boxWidth: 8, font: { family: "Inter", weight: 600 } }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: muted, font: { family: "Inter", weight: 600 } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: border }, ticks: { color: muted, font: { family: "Inter" } } }
+          }
+        }
+      });
+    }
+    buildChart();
+    window.sgRefreshCharts = buildChart;
+  });
+</script>
+{% endblock %}
